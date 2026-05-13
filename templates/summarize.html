@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+
+{% block title %}AI Note Summarizer - {{ note.title }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2><i class="fas fa-robot text-primary"></i> AI Note Summarizer</h2>
+                <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left"></i> Back to Notes
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Original Note -->
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-file-alt"></i> Original Note</h5>
+                </div>
+                <div class="card-body">
+                    <h4 class="card-title">{{ note.title }}</h4>
+                    <p class="text-muted">
+                        <small>
+                            <i class="fas fa-calendar"></i> Created: {{ note.created_at.strftime('%Y-%m-%d %H:%M') }}
+                            {% if note.category %}
+                            <br><i class="fas fa-tag"></i> Category: {{ note.category.name }}
+                            {% endif %}
+                        </small>
+                    </p>
+                    <hr>
+                    <div class="note-content">
+                        {{ note.content | safe | nl2br }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- AI Summary -->
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0"><i class="fas fa-magic"></i> AI Summary</h5>
+                </div>
+                <div class="card-body">
+                    <div class="summary-content">
+                        <div class="summary-text">
+                            {{ summary | safe | nl2br }}
+                        </div>
+                        
+                        <!-- Metadata Section -->
+                        <div id="metadata-section" class="mt-3" style="display: none;">
+                            <div class="card bg-light">
+                                <div class="card-body">
+                                    <h6><i class="fas fa-chart-bar"></i> Text Analysis</h6>
+                                    <div class="row">
+                                        <div class="col-md-3">
+                                            <small class="text-muted">Words</small>
+                                            <div id="word-count">-</div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <small class="text-muted">Sentences</small>
+                                            <div id="sentence-count">-</div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <small class="text-muted">Sentiment</small>
+                                            <div id="sentiment-score">-</div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <small class="text-muted">Reading Time</small>
+                                            <div id="reading-time">-</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Wordcloud Section -->
+                        <div id="wordcloud-section" class="mt-3" style="display: none;">
+                            <div class="card">
+                                <div class="card-body">
+                                    <h6><i class="fas fa-cloud"></i> Word Cloud</h6>
+                                    <img id="wordcloud-img" class="img-fluid" alt="Word Cloud">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <hr>
+                        <div class="mt-3">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <label for="summary-method" class="form-label">Summarization Method:</label>
+                                    <select id="summary-method" class="form-select mb-2">
+                                        <option value="auto">Auto (Best Available)</option>
+                                        <option value="bullet">Bullet Points</option>
+                                        <option value="extractive">Extractive</option>
+                                        <option value="keyword">Keyword-based</option>
+                                        <option value="abstractive">Abstractive</option>
+                                        <option value="topic">Topic Modeling</option>
+                                        <option value="sentiment">Sentiment Analysis</option>
+                                        <option value="entity">Entity Extraction</option>
+                                        <option value="gemini">Gemini AI (if available)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Options:</label>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="include-visuals">
+                                        <label class="form-check-label" for="include-visuals">
+                                            Include Visualizations
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <button class="btn btn-primary w-100" onclick="regenerateSummary()">
+                                        <i class="fas fa-sync-alt"></i> Regenerate Summary
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="mt-2">
+                                <button class="btn btn-outline-success" onclick="copySummary()">
+                                    <i class="fas fa-copy"></i> Copy Summary
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Summary Actions -->
+    <div class="row mt-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="fas fa-tools"></i> Summary Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <a href="{{ url_for('edit', id=note.id) }}" class="btn btn-warning btn-block">
+                                <i class="fas fa-edit"></i> Edit Note
+                            </a>
+                        </div>
+                        <div class="col-md-4">
+                            <a href="{{ url_for('preview', id=note.id) }}" class="btn btn-info btn-block">
+                                <i class="fas fa-eye"></i> Preview Note
+                            </a>
+                        </div>
+                        <div class="col-md-4">
+                            <button class="btn btn-success btn-block" onclick="createSummaryNote()">
+                                <i class="fas fa-plus"></i> Create Summary Note
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function regenerateSummary() {
+    const button = event.target;
+    const originalText = button.innerHTML;
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating...';
+    button.disabled = true;
+
+    const method = document.getElementById('summary-method').value;
+    const includeVisuals = document.getElementById('include-visuals').checked;
+
+    fetch('{{ url_for("summarize_note") }}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: `note_id={{ note.id }}&method=${method}&include_visuals=${includeVisuals}`
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            alert('Error: ' + data.error);
+        } else {
+            // Update summary text
+            document.querySelector('.summary-text').innerHTML = data.summary.replace(/\n/g, '<br>');
+            
+            // Show which method was used
+            const methodInfo = document.createElement('small');
+            methodInfo.className = 'text-muted d-block mt-2';
+            methodInfo.innerHTML = `<i class="fas fa-info-circle"></i> Used method: ${data.method}`;
+            document.querySelector('.summary-text').appendChild(methodInfo);
+            
+            // Update metadata if available
+            if (data.metadata) {
+                document.getElementById('word-count').textContent = data.metadata.word_count;
+                document.getElementById('sentence-count').textContent = data.metadata.sentence_count;
+                document.getElementById('sentiment-score').textContent = data.metadata.sentiment.toFixed(2);
+                document.getElementById('reading-time').textContent = `${data.metadata.reading_time} min`;
+                document.getElementById('metadata-section').style.display = 'block';
+            }
+            
+            // Update wordcloud if available
+            if (data.visuals && data.visuals.wordcloud) {
+                document.getElementById('wordcloud-img').src = data.visuals.wordcloud;
+                document.getElementById('wordcloud-section').style.display = 'block';
+            } else {
+                document.getElementById('wordcloud-section').style.display = 'none';
+            }
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('Error generating summary');
+    })
+    .finally(() => {
+        button.innerHTML = originalText;
+        button.disabled = false;
+    });
+}
+
+function copySummary() {
+    const summaryText = document.querySelector('.summary-text').innerText;
+    navigator.clipboard.writeText(summaryText).then(() => {
+        alert('Summary copied to clipboard!');
+    }).catch(err => {
+        console.error('Failed to copy: ', err);
+        alert('Failed to copy summary');
+    });
+}
+
+function createSummaryNote() {
+    const summaryText = document.querySelector('.summary-text').innerText;
+    const summaryTitle = 'Summary: {{ note.title }}';
+    
+    // Create a form and submit it to create a new note
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '{{ url_for("create") }}';
+    
+    const titleInput = document.createElement('input');
+    titleInput.type = 'hidden';
+    titleInput.name = 'title';
+    titleInput.value = summaryTitle;
+    
+    const contentInput = document.createElement('input');
+    contentInput.type = 'hidden';
+    contentInput.name = 'content';
+    contentInput.value = summaryText;
+    
+    const categoryInput = document.createElement('input');
+    categoryInput.type = 'hidden';
+    categoryInput.name = 'category_id';
+    categoryInput.value = '{{ note.category_id or "" }}';
+    
+    form.appendChild(titleInput);
+    form.appendChild(contentInput);
+    form.appendChild(categoryInput);
+    
+    document.body.appendChild(form);
+    form.submit();
+}
+</script>
+
+<style>
+.note-content, .summary-text {
+    max-height: 400px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    line-height: 1.6;
+}
+
+.summary-text {
+    background-color: #f8f9fa;
+    padding: 15px;
+    border-radius: 5px;
+    border-left: 4px solid #28a745;
+}
+
+.card {
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    border: none;
+}
+
+.card-header {
+    border-bottom: none;
+}
+
+.btn-block {
+    width: 100%;
+    margin-bottom: 10px;
+}
+</style>
+{% endblock %} 
